@@ -1,280 +1,102 @@
-# Learning-Platform-Python
-AI-powered programming learning platform with gamified lessons, quizzes, browser-based code compiler, progress tracking, and a LLaMA 3.2 chatbot tutor.
-# CodeQuest – AI Powered Learning Platform 🚀
+# CodeQuest — AI-Powered Learning Platform
 
-CodeQuest is an AI-powered programming learning platform designed to make coding education more engaging, interactive, and accessible. Inspired by modern learning platforms like Duolingo, CodeQuest combines structured lessons, gamification, coding practice, quizzes, and AI-assisted learning into a single unified environment.
+CodeQuest is a Flask and MySQL learning platform concept that combines programming lessons, quizzes, progress tracking, a browser-based compiler, and an Ollama-powered programming tutor.
 
-The platform enables learners to study programming concepts, practice coding directly in the browser, track their progress through XP and streaks, and receive instant help from an AI-powered tutor.
+## Features documented by the project
 
----
+- Programming lessons and quiz workflows.
+- Learning progress, XP, and streak tracking.
+- AI tutor integration using Ollama / Llama 3.2.
+- Browser-based code execution for supported languages.
+- User registration and login are described as project features.
 
-## ✨ Features
+> **Authentication implementation status:** The repository README and database schema describe registration, login, and session management. The inspected application entry point imports an authentication blueprint at `routes.auth`, but the route implementation itself was not available for verification during this audit. Therefore, password hashing, password verification, session creation, logout behavior, authorization checks, and cookie flags are **not confirmed** by this documentation.
 
-### 📚 Interactive Learning Modules
-- Structured programming lessons
-- Concept explanations with examples
-- Progressive learning path
-- Multiple programming language support
-
-### 🤖 AI Programming Tutor
-- Powered by Ollama and LLaMA 3.2
-- Context-aware conversations
-- Programming guidance and doubt solving
-- Multi-turn chat history support
-
-### 💻 Integrated Code Compiler
-- Execute code directly from the browser
-- Supports Python and JavaScript
-- Real-time output and error handling
-- Secure temporary file execution
-
-### 🎯 Quiz & Assessment System
-- Multiple Choice Questions (MCQs)
-- Fill-in-the-Blank Questions
-- Code-Based Questions
-- Instant feedback and explanations
-
-### 🏆 Gamification
-- XP Reward System
-- Hearts/Lives Mechanism
-- Learning Streaks
-- Lesson Completion Tracking
-- Progress-Based Unlocking
-
-### 📈 Progress Tracking Dashboard
-- Total XP Earned
-- Lessons Completed
-- Learning Progress
-- Streak Tracking
-- Personalized Statistics
-
-### 🔐 User Authentication
-- Secure Registration & Login
-- Session Management
-- Progress Persistence
-- Personalized Learning Experience
-
----
-
-## 🛠️ Technology Stack
-
-### Backend
-- Python
-- Flask
-- REST API Architecture
-
-### Frontend
-- HTML
-- CSS
-- JavaScript
-
-### Database
-- MySQL
-
-### AI Integration
-- Ollama
-- LLaMA 3.2
-
-### Additional Libraries
-- Requests
-- MySQL Connector
-- Subprocess
-- JSON
-
----
-
-## 🏗️ System Architecture
+## Architecture
 
 ```text
-Frontend (HTML/CSS/JS)
-            │
-            ▼
-       Flask Backend
-            │
- ┌──────────┼──────────┐
- ▼          ▼          ▼
-MySQL    Compiler    Ollama
-Database  Engine     LLaMA 3.2
+Browser (HTML / CSS / JavaScript)
+            |
+            v
+       Flask application
+            |
+     +------+-------+-----------+
+     |              |           |
+     v              v           v
+ Authentication  Lessons     Chat / Compiler /
+ blueprint       & Progress  Admin blueprints
+     |              |           |
+     +--------------+-----------+
+                    |
+                    v
+                 MySQL
+                    |
+                    v
+             Ollama / Llama 3.2
 ```
 
----
+## Authentication: what is known
 
-## 🚀 Core Functionalities
+The inspected schema defines a `users` table with:
+- `id`: primary key.
+- `username` and `email`: unique identifiers.
+- `password_hash`: a column intended to store a password hash.
+- `created_at`: account creation timestamp.
 
-### Authentication Module
-- User Registration
-- User Login
-- Session Validation
-- Duplicate Account Detection
+A column named `password_hash` does **not** prove that the application hashes passwords correctly. The registration and login route code must be inspected to establish the algorithm, salt handling, verification behavior, and session lifecycle.
 
-### Lesson Module
-- Lesson Retrieval
-- Question Management
-- Quiz Validation
-- XP Calculation
-- Progress Persistence
+### Expected secure request lifecycle
 
-### Compiler Module
-- Python Code Execution
-- JavaScript Code Execution
-- Output Capture
-- Runtime Error Handling
-- Timeout Protection
+The following is the recommended design, not a claim about the currently verified implementation:
 
-### Chatbot Module
-- AI-Powered Programming Assistance
-- Chat History Storage
-- Context-Aware Responses
-- Multi-Turn Conversations
+1. Registration accepts username, email, and password over HTTPS.
+2. The server validates input and hashes the password with a password-hashing algorithm such as Argon2id or scrypt.
+3. Only the resulting password hash is stored in MySQL.
+4. Login retrieves the stored hash and verifies the submitted password using the password-hashing library's verification function.
+5. On success, the server creates a fresh authenticated session and sends a session cookie with `HttpOnly`, `Secure`, and an appropriate `SameSite` policy.
+6. Protected endpoints validate the session on every request and enforce role/ownership checks.
+7. Logout invalidates the server-side session and expires the cookie.
 
-### Dashboard Module
-- Progress Analytics
-- XP Statistics
-- Lesson Completion Tracking
-- Learning Streak Monitoring
+Passwords should never be stored or logged in plaintext. A password hash is not an access token; a session cookie is a browser-held credential used to refer to an authenticated session. This project should not be described as JWT-based unless the source actually issues and verifies JWTs.
 
----
+## Configuration and deployment warnings
 
-## 📊 Database Design
+The inspected configuration currently contains development fallbacks:
+- A predictable fallback Flask `SECRET_KEY`.
+- A default MySQL password of `root`.
+- `SESSION_TYPE = 'filesystem'` without the Flask-Session dependency in the inspected requirements file. This setting alone does not activate server-side filesystem sessions; Flask's default session mechanism is a signed client-side cookie.
+- The application entry point enables Flask debug mode when run directly.
+- `CORS(app)` applies a broad default CORS policy.
 
-The platform uses MySQL with the following core tables:
+Before deployment:
+- Require a strong `SECRET_KEY` from environment configuration; fail startup if it is missing in production.
+- Use dedicated database credentials with least privilege.
+- Configure CORS for the exact frontend origin.
+- Set secure cookie attributes and HTTPS.
+- Add CSRF protection when using cookie-based authentication.
+- Confirm session rotation on login and invalidation on logout.
+- Protect every user-specific endpoint, not only the login page.
+- Disable debug mode and use a production WSGI server.
+- Keep secrets out of Git history; rotate any credential that was ever committed.
 
-- Users
-- Languages
-- Lessons
-- Questions
-- User Progress
-- Chat History
+## Technology
 
-The database is automatically seeded with:
-- Programming Languages
-- Lessons
-- Quiz Questions
-- Learning Content
+- Python and Flask
+- MySQL
+- HTML, CSS, JavaScript
+- Ollama / Llama 3.2
+- REST-style API blueprints
 
----
+## Run locally
 
-## 📸 Screenshots
-
-### Login & Registration
-_Add Screenshot_
-
-### Dashboard
-_Add Screenshot_
-
-### Learning Modules
-_Add Screenshot_
-
-### Quiz Interface
-_Add Screenshot_
-
-### Code Compiler
-_Add Screenshot_
-
-### AI Chatbot
-_Add Screenshot_
-
----
-
-## ⚙️ Installation
-
-### Clone Repository
-
-```bash
-git clone https://github.com/yourusername/CodeQuest.git
-cd CodeQuest
-```
-
-### Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### Configure MySQL
-
-Create the database and run:
-
-```sql
-source schema.sql;
-```
-
-### Start Ollama
-
-```bash
-ollama serve
-```
-
-Pull the required model:
-
-```bash
-ollama pull llama3.2
-```
-
-### Run Application
+Install the dependencies listed in `requirements.txt`, configure MySQL and Ollama, initialize the database using the project's schema, then run:
 
 ```bash
 python app.py
 ```
 
-Open:
+The current direct-run entry point starts Flask on port 5000 in debug mode; that is for local development only, not production deployment.
 
-```text
-http://localhost:5000
-```
+## Author
 
----
-
-## 🎯 Project Objectives
-
-- Make programming education engaging and interactive.
-- Provide AI-powered assistance during learning.
-- Encourage consistent learning through gamification.
-- Allow learners to practice coding without installing tools.
-- Deliver a complete learning ecosystem within a single platform.
-
----
-
-## 🔮 Future Enhancements
-
-- Voice-Based AI Tutor
-- AI Generated Quizzes
-- AI Generated Lessons
-- More Programming Languages
-- Leaderboards
-- Course Recommendations
-- Mobile Application
-- Cloud Deployment
-- Docker Support
-- CI/CD Pipeline
-
----
-
-## 📈 Results
-
-The platform successfully integrates:
-
-- Interactive Lessons
-- Quiz-Based Learning
-- Browser-Based Coding Practice
-- AI Tutoring
-- Progress Tracking
-- Gamification
-
-Testing confirmed reliable performance across authentication, lesson delivery, code execution, chatbot interaction, and database operations.
-
----
-
-## 👩‍💻 Author
-
-**V**
-
-Final Year B.Tech Student | AI & Data Science
-
-Passionate about Artificial Intelligence, Cybersecurity, Software Development, and Educational Technology.
-
----
-
-## 📄 License
-
-This project is developed for educational and research purposes.
+Vishalakshi Amale
